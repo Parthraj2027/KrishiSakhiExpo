@@ -1,810 +1,622 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { router } from 'expo-router';
+import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    TouchableOpacity,
+    View
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
-import { IconSymbol } from "@/components/ui/IconSymbol";
-import {
-  Card,
-  Column,
-  Container,
-  Row,
-  ScreenContainer,
-  Spacer,
-} from "@/components/ui/Layout";
-import { Colors } from "@/constants/Colors";
-import { useAuth } from "@/contexts/AuthContext";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import {
-  Product,
-  ProductListing,
-  productListingService,
-  ProductListingStatus,
-  productService,
-} from "@/lib";
+import Card from '@/components/ui/Card';
+import { IconSymbol } from '@/components/ui/IconSymbol';
+import AppText from '@/components/ui/Text';
+import { Colors } from '@/constants/Colors';
+import { Spacing } from '@/constants/Design';
+import { useColorScheme } from '@/hooks/useColorScheme';
+
+// Typography and Shadows fallbacks
+const Typography = {
+  fontSize: {
+    xs: 10,
+    sm: 12,
+    md: 14,
+    lg: 16,
+    xl: 20,
+  },
+  fontWeight: {
+    normal: '400' as const,
+    medium: '500' as const,
+    semibold: '600' as const,
+    bold: '700' as const,
+  },
+};
+
+const Shadows = {
+  sm: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  md: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+};
+
+interface Product {
+  id: string;
+  name: string;
+  price: string;
+  location: string;
+  seller: string;
+  image: string;
+  category: string;
+}
 
 export default function MarketplaceScreen() {
-  const { user } = useAuth();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? "light"];
-  const [listings, setListings] = useState<ProductListing[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const colors = Colors[colorScheme ?? 'light'];
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory] = useState("");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newListing, setNewListing] = useState({
-    product_id: "",
-    quantity_available: "",
-    unit_of_measure: "kg",
-    price_per_unit: "",
-    harvest_date: "",
-  });
+  const [activeTab, setActiveTab] = useState('browse');
 
-  const loadMarketplaceData = useCallback(async () => {
-    try {
-      if (!user?.id) return;
+  const products: Product[] = [
+    {
+      id: '1',
+      name: 'Fresh Tomatoes',
+      price: '₹40/kg',
+      location: 'Bhubaneswar',
+      seller: 'Ramesh Kumar',
+      image: '🍅',
+      category: 'Vegetables',
+    },
+    {
+      id: '2',
+      name: 'Organic Rice',
+      price: '₹60/kg',
+      location: 'Cuttack',
+      seller: 'Priya Devi',
+      image: '🌾',
+      category: 'Grains',
+    },
+    {
+      id: '3',
+      name: 'Fresh Milk',
+      price: '₹55/L',
+      location: 'Khordha',
+      seller: 'Suresh Patel',
+      image: '🥛',
+      category: 'Dairy',
+    },
+  ];
 
-      console.log("Loading marketplace data for user:", user.id);
-
-      // Load all available product listings
-      const listingsResponse = await productListingService.getAll({
-        filters: [{ column: "status", operator: "eq", value: "available" }],
-        sorts: [{ column: "created_at", ascending: false }],
-        pagination: { page: 1, limit: 50 },
-      });
-
-      if (listingsResponse.success && listingsResponse.data) {
-        console.log(
-          "Listings loaded successfully:",
-          listingsResponse.data.length
-        );
-        setListings(listingsResponse.data);
-      } else {
-        console.error("Failed to load listings:", listingsResponse.error);
-      }
-
-      // Load all products
-      const productsResponse = await productService.getAll({
-        sorts: [{ column: "name", ascending: true }],
-      });
-
-      if (productsResponse.success && productsResponse.data) {
-        console.log(
-          "Products loaded successfully:",
-          productsResponse.data.length
-        );
-        setProducts(productsResponse.data);
-      } else {
-        console.error("Failed to load products:", productsResponse.error);
-      }
-    } catch (error) {
-      console.error("Error loading marketplace data:", error);
-      Alert.alert(
-        "Error",
-        "Failed to load marketplace data. Please try again."
-      );
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (user?.id) {
-      loadMarketplaceData();
-    }
-  }, [user?.id, loadMarketplaceData]);
-
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadMarketplaceData();
+    setTimeout(() => setRefreshing(false), 1000);
   };
 
-  const handleAddListing = async () => {
-    try {
-      if (
-        !user?.id ||
-        !newListing.product_id ||
-        !newListing.quantity_available ||
-        !newListing.price_per_unit
-      ) {
-        Alert.alert("Error", "Please fill in all required fields");
-        return;
-      }
+  const ProductCard = ({ product }: { product: Product }) => (
+    <Card style={styles.productCard} shadow>
+      <View style={styles.productHeader}>
+        <View style={styles.productImage}>
+          <AppText variant="h2">{product.image}</AppText>
+        </View>
+        <View style={styles.productInfo}>
+          <AppText variant="body1" weight="semibold">{product.name}</AppText>
+          <AppText variant="caption" color="textSecondary">{product.category}</AppText>
+          <AppText variant="h4" weight="bold" color="success">{product.price}</AppText>
+        </View>
+      </View>
+      
+      <View style={styles.productDetails}>
+        <View style={styles.locationInfo}>
+          <IconSymbol name="location.fill" size={16} color={colors.tabIconDefault} />
+          <AppText variant="caption" color="textSecondary">{product.location}</AppText>
+        </View>
+        <View style={styles.sellerInfo}>
+          <IconSymbol name="person.fill" size={16} color={colors.tabIconDefault} />
+          <AppText variant="caption" color="textSecondary">{product.seller}</AppText>
+        </View>
+      </View>
 
-      const listingData = {
-        farmer_id: user.id,
-        product_id: newListing.product_id,
-        quantity_available: parseInt(newListing.quantity_available),
-        unit_of_measure: newListing.unit_of_measure,
-        price_per_unit: parseFloat(newListing.price_per_unit),
-        status: "available" as ProductListingStatus,
-        harvest_date: newListing.harvest_date || null,
-      };
-
-      console.log("Creating new listing:", listingData);
-      const response = await productListingService.create(listingData);
-
-      if (response.success && response.data) {
-        console.log("Listing created successfully:", response.data);
-        setListings((prev) => [response.data!, ...prev]);
-        setNewListing({
-          product_id: "",
-          quantity_available: "",
-          unit_of_measure: "kg",
-          price_per_unit: "",
-          harvest_date: "",
-        });
-        setShowAddModal(false);
-        Alert.alert("Success", "Product listing created successfully!");
-      } else {
-        console.error("Failed to create listing:", response.error);
-        Alert.alert(
-          "Error",
-          response.error?.message || "Failed to create listing"
-        );
-      }
-    } catch (error) {
-      console.error("Error creating listing:", error);
-      Alert.alert("Error", "Failed to create listing. Please try again.");
-    }
-  };
-
-  const getProductName = (productId: string): string => {
-    const product = products.find((p) => p.id === productId);
-    return product?.name || "Unknown Product";
-  };
-
-  const getFilteredListings = () => {
-    let filtered = listings;
-
-    if (searchQuery) {
-      filtered = filtered.filter((listing) => {
-        const productName = getProductName(listing.product_id).toLowerCase();
-        return productName.includes(searchQuery.toLowerCase());
-      });
-    }
-
-    if (selectedCategory) {
-      filtered = filtered.filter((listing) => {
-        const product = products.find((p) => p.id === listing.product_id);
-        return (
-          product?.category?.toLowerCase() === selectedCategory.toLowerCase()
-        );
-      });
-    }
-
-    return filtered;
-  };
-
-  const filteredListings = getFilteredListings();
-
-  const renderListingCard = (listing: ProductListing) => {
-    const product = products.find((p) => p.id === listing.product_id);
-    const isMyListing = listing.farmer_id === user?.id;
-
-    return (
-      <Card key={listing.id} style={styles.listingCard}>
-        <Column gap={12}>
-          <Row justify="space-between" align="center">
-            <Column gap={4} style={{ flex: 1 }}>
-              <Text style={[styles.productName, { color: colors.text }]}>
-                {getProductName(listing.product_id)}
-              </Text>
-              <Text style={[styles.category, { color: colors.icon }]}>
-                {product?.category || "Category"}
-              </Text>
-            </Column>
-            {isMyListing && (
-              <View
-                style={[
-                  styles.myListingBadge,
-                  { backgroundColor: colors.success },
-                ]}
-              >
-                <Text style={styles.myListingText}>My Listing</Text>
-              </View>
-            )}
-          </Row>
-
-          <Row justify="space-between" align="center">
-            <Column gap={4}>
-              <Text style={[styles.price, { color: colors.success }]}>
-                ₹{listing.price_per_unit}/{listing.unit_of_measure}
-              </Text>
-              <Text style={[styles.quantity, { color: colors.icon }]}>
-                {listing.quantity_available} {listing.unit_of_measure} available
-              </Text>
-            </Column>
-            <Column align="flex-end" gap={4}>
-              <Text style={[styles.harvestDate, { color: colors.icon }]}>
-                Harvested:{" "}
-                {new Date(listing.harvest_date || "").toLocaleDateString()}
-              </Text>
-              <View
-                style={[styles.statusBadge, { backgroundColor: colors.accent }]}
-              >
-                <Text style={styles.statusText}>{listing.status}</Text>
-              </View>
-            </Column>
-          </Row>
-
-          {product?.description && (
-            <Text
-              style={[styles.description, { color: colors.text }]}
-              numberOfLines={2}
-            >
-              {product.description}
-            </Text>
-          )}
-        </Column>
-      </Card>
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <ScreenContainer>
-        <Container style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-          <Spacer size="md" />
-          <Text style={[styles.loadingText, { color: colors.icon }]}>
-            Loading marketplace...
-          </Text>
-        </Container>
-      </ScreenContainer>
-    );
-  }
+      <View style={styles.productActions}>
+        <TouchableOpacity style={styles.contactButton}>
+          <IconSymbol name="phone.fill" size={16} color="white" />
+          <AppText variant="caption" weight="medium" style={{ color: 'white' }}>Contact</AppText>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.chatButton}>
+          <IconSymbol name="message.fill" size={16} color={colors.primary} />
+          <AppText variant="caption" weight="medium" color="primary">Message</AppText>
+        </TouchableOpacity>
+      </View>
+    </Card>
+  );
 
   return (
-    <ScreenContainer>
-      <Container>
-        {/* Welcome Section */}
-        <Card padding="lg">
-          <Column gap={8}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              Marketplace 🛒
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.icon }]}>
-              Fresh produce from local farmers
-            </Text>
-          </Column>
-        </Card>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <AppText variant="h2" weight="bold">Marketplace</AppText>
+        <AppText variant="body2" color="textSecondary">
+          Buy and sell fresh produce
+        </AppText>
+      </View>
 
-        <Spacer size="md" />
-
-        {/* Search Bar */}
-        <Card padding="md">
-          <Row align="center" gap={12}>
-            <IconSymbol name="magnifyingglass" size={20} color={colors.icon} />
-            <TextInput
-              style={[styles.searchInput, { color: colors.text, flex: 1 }]}
-              placeholder="Search products..."
-              placeholderTextColor={colors.icon}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-          </Row>
-        </Card>
-
-        <Spacer size="md" />
-
-        {/* Add Product Button */}
+      {/* Tab Switcher */}
+      <View style={styles.tabContainer}>
         <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: colors.tint }]}
-          onPress={() => setShowAddModal(true)}
-          activeOpacity={0.8}
+          style={[
+            styles.tab,
+            activeTab === 'browse' && { backgroundColor: colors.success },
+          ]}
+          onPress={() => setActiveTab('browse')}
         >
-          <Row align="center" justify="center" gap={8}>
-            <IconSymbol name="plus.circle.fill" size={20} color="#FFFFFF" />
-            <Text style={styles.addButtonText}>Add Product Listing</Text>
-          </Row>
-        </TouchableOpacity>
-
-        <Spacer size="lg" />
-
-        {/* Listings Grid */}
-        {filteredListings.length > 0 ? (
-          <ScrollView
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-            }
-            showsVerticalScrollIndicator={false}
+          <AppText
+            variant="body2"
+            weight="medium"
+            color={activeTab === 'browse' ? 'text' : 'textSecondary'}
+            style={{ color: activeTab === 'browse' ? 'white' : colors.textSecondary }}
           >
-            <Column gap={16}>{filteredListings.map(renderListingCard)}</Column>
-            <Spacer size="xl" />
-          </ScrollView>
-        ) : (
-          <Card padding="lg">
-            <Column align="center" gap={16}>
-              <IconSymbol name="storefront" size={48} color={colors.icon} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                No listings found
-              </Text>
-              <Text style={[styles.emptySubtitle, { color: colors.icon }]}>
-                {searchQuery
-                  ? "Try adjusting your search terms"
-                  : "Be the first to add a product listing!"}
-              </Text>
-              <TouchableOpacity
-                style={[styles.emptyAction, { backgroundColor: colors.tint }]}
-                onPress={() => setShowAddModal(true)}
-              >
-                <Text style={styles.emptyActionText}>Add Product</Text>
-              </TouchableOpacity>
-            </Column>
-          </Card>
-        )}
-      </Container>
+            Browse Products
+          </AppText>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.tab,
+            activeTab === 'my-listings' && { backgroundColor: colors.success },
+          ]}
+          onPress={() => setActiveTab('my-listings')}
+        >
+          <AppText
+            variant="body2"
+            weight="medium"
+            color={activeTab === 'my-listings' ? 'text' : 'textSecondary'}
+            style={{ color: activeTab === 'my-listings' ? 'white' : colors.textSecondary }}
+          >
+            My Listings
+          </AppText>
+        </TouchableOpacity>
+      </View>
 
-      {/* Add Listing Modal */}
-      <Modal
-        visible={showAddModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <View style={[styles.searchBar, { backgroundColor: colors.cardBackground }]}>
+          <IconSymbol name="magnifyingglass" size={20} color={colors.tabIconDefault} />
+          <AppText variant="body2" color="textSecondary" style={styles.searchPlaceholder}>
+            Search products, location, seller...
+          </AppText>
+        </View>
+        <TouchableOpacity style={[styles.filterButton, { backgroundColor: colors.success }]}>
+          <IconSymbol name="line.3.horizontal.decrease" size={20} color="white" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Products List */}
+      <ScrollView
+        style={styles.productsList}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <ThemedView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setShowAddModal(false)}>
-              <ThemedText style={styles.cancelButton}>Cancel</ThemedText>
-            </TouchableOpacity>
-            <ThemedText style={styles.modalTitle}>
-              Add Product Listing
-            </ThemedText>
-            <TouchableOpacity onPress={handleAddListing}>
-              <ThemedText style={styles.saveButton}>List</ThemedText>
-            </TouchableOpacity>
-          </View>
+        {products.map(product => <ProductCard key={product.id} product={product} />)}
+      </ScrollView>
 
-          <ScrollView style={styles.modalContent}>
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Product *</ThemedText>
-              <View style={styles.pickerContainer}>
-                {products.map((product) => (
-                  <TouchableOpacity
-                    key={product.id}
-                    style={[
-                      styles.productOption,
-                      newListing.product_id === product.id &&
-                        styles.productOptionSelected,
-                    ]}
-                    onPress={() =>
-                      setNewListing((prev) => ({
-                        ...prev,
-                        product_id: product.id,
-                      }))
-                    }
-                  >
-                    <ThemedText
-                      style={[
-                        styles.productOptionText,
-                        newListing.product_id === product.id &&
-                          styles.productOptionTextSelected,
-                      ]}
-                    >
-                      {product.name}
-                    </ThemedText>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>
-                Quantity Available *
-              </ThemedText>
-              <TextInput
-                style={styles.textInput}
-                value={newListing.quantity_available}
-                onChangeText={(text) =>
-                  setNewListing((prev) => ({
-                    ...prev,
-                    quantity_available: text,
-                  }))
-                }
-                placeholder="Enter quantity"
-                keyboardType="numeric"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Unit of Measure</ThemedText>
-              <View style={styles.unitSelector}>
-                {["kg", "grams", "liters", "pieces", "boxes"].map((unit) => (
-                  <TouchableOpacity
-                    key={unit}
-                    style={[
-                      styles.unitOption,
-                      newListing.unit_of_measure === unit &&
-                        styles.unitOptionSelected,
-                    ]}
-                    onPress={() =>
-                      setNewListing((prev) => ({
-                        ...prev,
-                        unit_of_measure: unit,
-                      }))
-                    }
-                  >
-                    <ThemedText
-                      style={[
-                        styles.unitOptionText,
-                        newListing.unit_of_measure === unit &&
-                          styles.unitOptionTextSelected,
-                      ]}
-                    >
-                      {unit}
-                    </ThemedText>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>
-                Price per Unit *
-              </ThemedText>
-              <TextInput
-                style={styles.textInput}
-                value={newListing.price_per_unit}
-                onChangeText={(text) =>
-                  setNewListing((prev) => ({ ...prev, price_per_unit: text }))
-                }
-                placeholder="Enter price in ₹"
-                keyboardType="decimal-pad"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Harvest Date</ThemedText>
-              <TextInput
-                style={styles.textInput}
-                value={newListing.harvest_date}
-                onChangeText={(text) =>
-                  setNewListing((prev) => ({ ...prev, harvest_date: text }))
-                }
-                placeholder="YYYY-MM-DD (optional)"
-              />
-            </View>
-          </ScrollView>
-        </ThemedView>
-      </Modal>
-    </ScreenContainer>
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: colors.success }]}
+        onPress={() => router.push('/marketplace-new')}
+      >
+        <IconSymbol name="plus" size={24} color="white" />
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f5f5f5",
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  searchInput: {
-    fontSize: 16,
-    paddingVertical: 8,
-  },
-  addButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  listingCard: {
-    marginBottom: 4,
-  },
-  productName: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  category: {
-    fontSize: 14,
-    fontWeight: "500",
-    textTransform: "capitalize",
-  },
-  myListingBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  myListingText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  price: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  quantity: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  harvestDate: {
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  statusText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "600",
-    textTransform: "capitalize",
-  },
-  description: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-  },
-  emptySubtitle: {
-    fontSize: 16,
-    textAlign: "center",
-  },
-  emptyAction: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 20,
-  },
-  emptyActionText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
   },
   header: {
-    padding: 20,
-    paddingTop: 60,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
   },
+  headerTitle: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.bold,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    position: 'relative',
+  },
+  inquiryBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inquiryBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  scrollView: { flex: 1 },
   searchContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+    ...Shadows.sm,
   },
   searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "white",
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: Typography.fontSize.md,
+  },
+  searchPlaceholder: {
+    flex: 1,
+  },
+  filterButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filtersContainer: {
+    marginTop: Spacing.md,
+  },
+  filterTabs: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+  },
+  filterTab: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  filterTabText: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium,
+  },
+  sortContainer: {
+    marginTop: Spacing.md,
+  },
+  sortLabel: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium,
+    marginBottom: Spacing.sm,
+  },
+  sortOptions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  sortOption: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  sortOptionText: {
+    fontSize: Typography.fontSize.sm,
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    padding: Spacing.lg,
+    margin: Spacing.lg,
+    borderRadius: 12,
+    ...Shadows.sm,
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.bold,
+  },
+  statLabel: {
+    fontSize: Typography.fontSize.sm,
+    marginTop: Spacing.xs,
   },
   listingsContainer: {
-    flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: Spacing.lg,
   },
-  productImage: {
-    width: "100%",
-    height: 200,
-    backgroundColor: "#f0f0f0",
-  },
-  listingContent: {
-    padding: 16,
+  listingCard: {
+    padding: Spacing.lg,
+    borderRadius: 12,
+    marginBottom: Spacing.md,
+    ...Shadows.md,
   },
   listingHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
   },
-  productDescription: {
-    fontSize: 14,
-    opacity: 0.7,
-    marginBottom: 12,
-    lineHeight: 20,
+  listingInfo: {
+    flex: 1,
+  },
+  cropTitle: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold,
+    marginBottom: Spacing.xs,
+  },
+  farmerName: {
+    fontSize: Typography.fontSize.sm,
+    marginBottom: Spacing.xs,
+  },
+  locationText: {
+    fontSize: Typography.fontSize.sm,
+  },
+  listingStatus: {
+    alignItems: 'flex-end',
+    gap: Spacing.xs,
+  },
+  gradeTag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: 6,
+  },
+  gradeText: {
+    color: '#FFFFFF',
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.semibold,
+  },
+  organicTag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: 6,
+  },
+  organicText: {
+    color: '#FFFFFF',
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.semibold,
   },
   listingDetails: {
-    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
   },
-  detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
+  quantityPrice: {
+    alignItems: 'flex-start',
   },
-  detailText: {
-    marginLeft: 8,
-    fontSize: 14,
-    color: "#666",
+  quantity: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.medium,
   },
-  priceText: {
-    marginLeft: 8,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#4CAF50",
+  price: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.bold,
+    marginTop: Spacing.xs,
   },
-  listingFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.1)",
+  listingMeta: {
+    flexDirection: 'row',
+    gap: Spacing.md,
   },
-  dateText: {
-    fontSize: 12,
-    opacity: 0.5,
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
-  contactButton: {
-    backgroundColor: "#4CAF50",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+  metaText: {
+    fontSize: Typography.fontSize.xs,
   },
-  contactButtonText: {
-    color: "white",
-    fontSize: 14,
-    fontWeight: "500",
+  description: {
+    fontSize: Typography.fontSize.sm,
+    lineHeight: 20,
   },
-  emptyState: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 60,
-  },
-  emptyStateText: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyStateSubtext: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: "center",
-    paddingHorizontal: 40,
-  },
-  fab: {
-    position: "absolute",
-    bottom: 30,
-    right: 30,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#4CAF50",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  modalContainer: {
+  modal: {
     flex: 1,
   },
   modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    paddingTop: 60,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.1)",
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  cancelButton: {
-    fontSize: 16,
-    color: "#FF4444",
-  },
-  saveButton: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#4CAF50",
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold,
   },
   modalContent: {
     flex: 1,
-    padding: 20,
+    padding: Spacing.lg,
   },
-  inputGroup: {
-    marginBottom: 20,
+  inquiryCard: {
+    padding: Spacing.lg,
+    borderRadius: 12,
+    marginBottom: Spacing.md,
+    ...Shadows.sm,
   },
-  inputLabel: {
-    fontSize: 16,
-    fontWeight: "500",
-    marginBottom: 8,
+  inquiryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
   },
-  textInput: {
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+  buyerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    flex: 1,
+  },
+  buyerName: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.semibold,
+  },
+  buyerTypeTag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: 6,
+  },
+  buyerTypeText: {
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.medium,
+  },
+  statusTag: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: 6,
+  },
+  statusText: {
+    color: '#FFFFFF',
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.semibold,
+  },
+  inquiryDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  inquiryQuantity: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium,
+  },
+  inquiryPrice: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.bold,
+  },
+  inquiryMessage: {
+    fontSize: Typography.fontSize.sm,
+    fontStyle: 'italic',
+    marginBottom: Spacing.md,
+    lineHeight: 20,
+  },
+  inquiryActions: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  inquiryButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
     borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    gap: Spacing.xs,
   },
-  pickerContainer: {
-    gap: 8,
+  inquiryButtonText: {
+    color: '#FFFFFF',
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium,
   },
-  productOption: {
-    padding: 12,
+  tabContainer: {
+    flexDirection: 'row',
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 12,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
     borderRadius: 8,
+  },
+  productsList: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+  },
+  productCard: {
+    marginBottom: Spacing.md,
+    padding: Spacing.lg,
+  },
+  productHeader: {
+    flexDirection: 'row',
+    marginBottom: Spacing.md,
+  },
+  productImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: Spacing.md,
+  },
+  productInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  productDetails: {
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  locationInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  sellerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  productActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  contactButton: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#4CAF50',
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    gap: Spacing.xs,
+  },
+  chatButton: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderColor: '#4CAF50',
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    gap: Spacing.xs,
   },
-  productOptionSelected: {
-    backgroundColor: "#4CAF50",
-    borderColor: "#4CAF50",
-  },
-  productOptionText: {
-    fontSize: 16,
-  },
-  productOptionTextSelected: {
-    color: "white",
-    fontWeight: "500",
-  },
-  unitSelector: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  unitOption: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-  },
-  unitOptionSelected: {
-    backgroundColor: "#4CAF50",
-    borderColor: "#4CAF50",
-  },
-  unitOptionText: {
-    fontSize: 14,
-  },
-  unitOptionTextSelected: {
-    color: "white",
-    fontWeight: "500",
+  fab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
   },
 });

@@ -28,7 +28,8 @@ export default {
     bundler: 'metro'
   },
   plugins: [
-    'expo-router'
+    'expo-router',
+    'expo-font'
   ],
   extra: {
     router: {

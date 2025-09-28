@@ -1,24 +1,23 @@
 /**
- * Enhanced Header Component
- * Responsive header with user profile, notifications, and branding
+ * Professional Header Component
+ * Modern, clean header with proper safe area handling and professional design
  */
 
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Colors } from "@/constants/Colors";
-import { useAuth } from "@/contexts/AuthContext";
+import { ComponentSizes, SafeAreas, Shadows, Spacing, Typography } from "@/constants/Design";
+// import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React from "react";
 import {
-  Dimensions,
-  Platform,
-  SafeAreaView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from "react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface HeaderProps {
   title?: string;
@@ -28,9 +27,6 @@ interface HeaderProps {
   onBackPress?: () => void;
   rightComponent?: React.ReactNode;
 }
-
-const { width } = Dimensions.get("window");
-const isTablet = width >= 768;
 
 export default function Header({
   title,
@@ -42,7 +38,8 @@ export default function Header({
 }: HeaderProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { user } = useAuth();
+  // const { user } = useAuth();
+  const user = { email: 'farmer@example.com', user_metadata: { full_name: 'Demo Farmer' } }; // Mock user
 
   const handleBackPress = () => {
     if (onBackPress) {
@@ -79,236 +76,211 @@ export default function Header({
   };
 
   return (
-    <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: colors.background }]}
-    >
-      <StatusBar
-        barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
-        backgroundColor={colors.background}
-      />
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor: colors.background,
-            borderBottomColor: colors.border,
-          },
-        ]}
+    <>
+      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+      <SafeAreaView
+        style={[styles.safeArea, { backgroundColor: colors.background }]}
+        edges={['top']}
       >
-        <View style={styles.leftSection}>
-          {showBackButton ? (
-            <TouchableOpacity
-              style={[styles.iconButton, { backgroundColor: colors.secondary }]}
-              onPress={handleBackPress}
-              activeOpacity={0.7}
-            >
-              <IconSymbol name="chevron.left" size={20} color={colors.text} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.brandSection}>
-              <View style={[styles.logo, { backgroundColor: colors.tint }]}>
-                <IconSymbol name="leaf.fill" size={24} color="#FFFFFF" />
+        <View
+          style={[
+            styles.header,
+            {
+              backgroundColor: colors.background,
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          {/* Left Section */}
+          {/* Full Width Brand Section */}
+          <View style={styles.brandContainer}>
+            {showBackButton ? (
+              <TouchableOpacity
+                style={[styles.backButton, { backgroundColor: colors.cardBackground }]}
+                onPress={handleBackPress}
+                activeOpacity={0.8}
+              >
+                <IconSymbol name="chevron.left" size={ComponentSizes.icon.sm} color={colors.text} />
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.brandSection}>
+                <View style={[styles.logo, { backgroundColor: '#10B981' }]}>
+                  <IconSymbol name="leaf.fill" size={ComponentSizes.icon.lg} color="#FFFFFF" />
+                </View>
+                {/* Brand text completely removed */}
               </View>
-              <View style={styles.brandText}>
-                <Text style={[styles.appName, { color: colors.text }]}>
-                  Krishi Sakhi
-                </Text>
-                <Text style={[styles.tagline, { color: colors.icon }]}>
-                  Smart Farming
-                </Text>
-              </View>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.centerSection}>
-          {title ? (
-            <Text
-              style={[styles.headerTitle, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
-          ) : (
-            <View style={styles.greetingSection}>
-              <Text style={[styles.greeting, { color: colors.icon }]}>
-                {getGreeting()}
-              </Text>
+            )}
+            
+            {title && (
               <Text
-                style={[styles.userName, { color: colors.text }]}
+                style={[styles.headerTitle, { color: colors.text }]}
                 numberOfLines={1}
               >
-                {getUserDisplayName()}!
+                {title}
               </Text>
-            </View>
-          )}
-        </View>
+            )}
+            
+            {/* Greeting section completely removed */}
+          </View>
 
-        <View style={styles.rightSection}>
-          {rightComponent ? (
-            rightComponent
-          ) : (
-            <View style={styles.actionButtons}>
-              {showNotifications && (
-                <TouchableOpacity
-                  style={[
-                    styles.iconButton,
-                    { backgroundColor: colors.secondary },
-                  ]}
-                  onPress={handleNotificationPress}
-                  activeOpacity={0.7}
-                >
-                  <IconSymbol name="bell.fill" size={20} color={colors.icon} />
-                  {/* Notification badge */}
-                  <View
-                    style={[
-                      styles.notificationBadge,
-                      { backgroundColor: colors.error },
-                    ]}
+          {/* Right Section */}
+          <View style={styles.rightSection}>
+            {rightComponent ? (
+              rightComponent
+            ) : (
+              <View style={styles.actionButtons}>
+                {showNotifications && (
+                  <TouchableOpacity
+                    style={[styles.iconButton, { backgroundColor: colors.cardBackground }]}
+                    onPress={handleNotificationPress}
+                    activeOpacity={0.8}
                   >
-                    <Text style={styles.badgeText}>3</Text>
-                  </View>
-                </TouchableOpacity>
-              )}
+                    <IconSymbol name="bell.fill" size={ComponentSizes.icon.sm} color={colors.tabIconDefault} />
+                    <View style={[styles.notificationBadge, { backgroundColor: '#EF4444' }]}>
+                      <Text style={styles.badgeText}>3</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
 
-              {showProfile && (
-                <TouchableOpacity
-                  style={[
-                    styles.profileButton,
-                    { backgroundColor: colors.tint },
-                  ]}
-                  onPress={handleProfilePress}
-                  activeOpacity={0.7}
-                >
-                  <IconSymbol
-                    name="person.crop.circle.fill"
-                    size={24}
-                    color="#FFFFFF"
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+                {showProfile && (
+                  <TouchableOpacity
+                    style={[styles.profileButton, { backgroundColor: '#10B981' }]}
+                    onPress={handleProfilePress}
+                    activeOpacity={0.8}
+                  >
+                    <IconSymbol
+                      name="person.crop.circle.fill"
+                      size={ComponentSizes.icon.md}
+                      color="#FFFFFF"
+                    />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
         </View>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
-    zIndex: 1000,
+    zIndex: 100,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    height: SafeAreas.headerHeight,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    ...Shadows.sm,
   },
-  leftSection: {
+  brandContainer: {
     flex: 1,
-    alignItems: "flex-start",
-  },
-  centerSection: {
-    flex: isTablet ? 2 : 1,
+    flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
+    justifyContent: "space-between",
   },
   rightSection: {
-    flex: 1,
     alignItems: "flex-end",
+    marginLeft: Spacing.md,
+  },
+  backButton: {
+    width: ComponentSizes.button.md,
+    height: ComponentSizes.button.md,
+    borderRadius: ComponentSizes.button.md / 2,
+    justifyContent: "center",
+    alignItems: "center",
+    ...Shadows.sm,
   },
   brandSection: {
     flexDirection: "row",
     alignItems: "center",
+    flex: 1,
   },
   logo: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: Spacing.sm,
+    ...Shadows.sm,
   },
-  brandText: {
-    ...Platform.select({
-      web: {
-        display: isTablet ? "flex" : "none",
-      },
-      default: {
-        display: width > 400 ? "flex" : "none",
-      },
-    }),
+  brandTextContainer: {
+    flex: 1,
+  },
+  greetingContainer: {
+    alignItems: "center",
+    flex: 1,
   },
   appName: {
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: 0.5,
+    fontSize: 20,
+    fontWeight: Typography.fontWeight.bold,
+    letterSpacing: 0.1,
+    lineHeight: 24,
   },
   tagline: {
     fontSize: 12,
-    fontWeight: "500",
-    marginTop: -2,
+    fontWeight: Typography.fontWeight.medium,
+    marginTop: 2,
+    opacity: 0.8,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: "600",
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.semibold,
     textAlign: "center",
   },
-  greetingSection: {
-    alignItems: "center",
-  },
+
   greeting: {
-    fontSize: 14,
-    fontWeight: "500",
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium,
   },
   userName: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.semibold,
     marginTop: 2,
   },
   actionButtons: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: Spacing.sm,
   },
   iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: ComponentSizes.button.md,
+    height: ComponentSizes.button.md,
+    borderRadius: ComponentSizes.button.md / 2,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
+    ...Shadows.sm,
   },
   profileButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: ComponentSizes.button.md,
+    height: ComponentSizes.button.md,
+    borderRadius: ComponentSizes.button.md / 2,
     justifyContent: "center",
     alignItems: "center",
+    marginLeft: Spacing.xs,
+    ...Shadows.sm,
   },
   notificationBadge: {
     position: "absolute",
-    top: -2,
-    right: -2,
+    top: -4,
+    right: -4,
     width: 18,
     height: 18,
     borderRadius: 9,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
   },
   badgeText: {
     color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "600",
+    fontSize: Typography.fontSize.xs - 2,
+    fontWeight: Typography.fontWeight.bold,
   },
 });

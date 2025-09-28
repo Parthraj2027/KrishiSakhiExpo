@@ -40,16 +40,16 @@ export default function HomeScreen() {
       onPress: () => router.push("/marketplace"),
     },
     {
-      title: "View Tasks",
-      icon: "checklist",
+      title: "More Features",
+      icon: "ellipsis.circle.fill",
       color: colors.info,
-      onPress: () => router.push("/tasks"),
+      onPress: () => router.push("/more"),
     },
     {
-      title: "Messages",
-      icon: "message.fill",
+      title: "Weather Tips",
+      icon: "cloud.sun.fill",
       color: colors.warning,
-      onPress: () => router.push("/messages"),
+      onPress: () => router.push("/weather-advisory"),
     },
     {
       title: "Quality Check",
@@ -91,7 +91,7 @@ export default function HomeScreen() {
                 styles.notificationButton,
                 { backgroundColor: colors.cardBackground },
               ]}
-              onPress={() => router.push("/messages")}
+              onPress={() => router.push("/more")}
             >
               <IconSymbol name="bell.fill" size={20} color={colors.icon} />
             </TouchableOpacity>

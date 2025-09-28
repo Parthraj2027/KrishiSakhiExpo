@@ -1,129 +1,323 @@
-import { useAuth } from "@/contexts/AuthContext";
+import AppButton from "@/components/ui/AppButton";
+import Card from "@/components/ui/Card";
+import { IconSymbol } from "@/components/ui/IconSymbol";
+import Input from "@/components/ui/Input";
+import AppText from "@/components/ui/Text";
+import { Colors } from "@/constants/Colors";
+import { LANGUAGES, LANGUAGE_OPTIONS } from "@/constants/Languages";
+import { useColorScheme } from "@/hooks/useColorScheme";
+import { LoginCredentials, RegisterData, User } from "@/types/auth";
 import React, { useState } from "react";
 import {
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Alert,
+    Dimensions,
+    Modal,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    TouchableOpacity,
+    View,
 } from "react-native";
+// import { useAuth } from "@/contexts/AuthContext";
 
-export default function AuthScreen() {
-  const { user, signIn, signUp, signOut, loading } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
+const { height } = Dimensions.get('window');
 
-  const handleAuth = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields");
+interface AuthScreenProps {
+  onAuthSuccess?: (user: User) => void;
+}
+
+export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
+  // Mock auth state for development
+  const user = null;
+  const loading = false;
+  
+  const [currentLanguage, setCurrentLanguage] = useState<'en' | 'hi' | 'or' | 'bn'>('en');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'otp'>('login');
+  const [loginMethod, setLoginMethod] = useState<'email' | 'phone' | 'aadhaar'>('email');
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
+  
+  // Form states
+  const [loginData, setLoginData] = useState<LoginCredentials>({
+    email: '',
+    phone: '',
+    aadhaarNumber: '',
+    password: '',
+    otp: '',
+  });
+  
+  const [registerData, setRegisterData] = useState<RegisterData>({
+    name: '',
+    email: '',
+    phone: '',
+    aadhaarNumber: '',
+    password: '',
+    role: 'farmer',
+    language: 'en',
+    location: {
+      state: '',
+      district: '',
+      village: '',
+    },
+  });
+  
+  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [otpTimer, setOtpTimer] = useState(0);
+  
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme ?? 'light'];
+  const strings = LANGUAGES[currentLanguage];
+  
+  // Validation functions
+  const validateAadhaar = (aadhaar: string): boolean => {
+    return /^[2-9]{1}[0-9]{3}\s[0-9]{4}\s[0-9]{4}$/.test(aadhaar) || /^[2-9]{1}[0-9]{11}$/.test(aadhaar);
+  };
+  
+  const validatePhone = (phone: string): boolean => {
+    return /^[6-9]\d{9}$/.test(phone);
+  };
+  
+  const validateEmail = (email: string): boolean => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+  
+  // Mock authentication functions
+  const handleLogin = async () => {
+    setErrors({});
+    
+    // Validation
+    const newErrors: { [key: string]: string } = {};
+    
+    if (loginMethod === 'email' && !validateEmail(loginData.email || '')) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+    
+    if (loginMethod === 'phone' && !validatePhone(loginData.phone || '')) {
+      newErrors.phone = 'Please enter a valid phone number';
+    }
+    
+    if (loginMethod === 'aadhaar' && !validateAadhaar(loginData.aadhaarNumber || '')) {
+      newErrors.aadhaar = 'Please enter a valid Aadhaar number';
+    }
+    
+    if (!loginData.password) {
+      newErrors.password = 'Password is required';
+    }
+    
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
-
-    try {
-      const { error } = isSignUp
-        ? await signUp({ email, password })
-        : await signIn({ email, password });
-
-      if (error) {
-        Alert.alert("Error", error.message || "Authentication failed");
-      } else {
-        Alert.alert(
-          "Success",
-          isSignUp ? "Account created successfully!" : "Signed in successfully!"
-        );
-        setEmail("");
-        setPassword("");
-      }
-    } catch (err) {
-      console.error("Auth error:", err);
-      Alert.alert("Error", "An unexpected error occurred");
-    }
+    
+    // Mock successful login
+    Alert.alert(strings.success, 'Login successful!');
+    
+    // Create mock user
+    const mockUser: User = {
+      id: 'mock-user-1',
+      email: loginData.email || 'farmer@example.com',
+      name: 'Demo Farmer',
+      role: 'farmer',
+      phone: loginData.phone,
+      aadhaarNumber: loginData.aadhaarNumber,
+      isVerified: true,
+      language: currentLanguage,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    
+    onAuthSuccess?.(mockUser);
   };
-
-  const handleSignOut = async () => {
-    const { error } = await signOut();
-    if (error) {
-      Alert.alert("Error", error.message || "Sign out failed");
-    }
+  
+  const handleBiometricAuth = async () => {
+    // Mock biometric authentication
+    Alert.alert(strings.success, 'Biometric authentication successful!');
+    
+    const mockUser: User = {
+      id: 'mock-user-1',
+      email: 'farmer@example.com',
+      name: 'Demo Farmer',
+      role: 'farmer',
+      isVerified: true,
+      language: currentLanguage,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    
+    onAuthSuccess?.(mockUser);
   };
-
-  if (user) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.welcomeTitle}>Welcome! 🌱</Text>
-          <Text style={styles.welcomeEmail}>{user.email}</Text>
+  
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Language Selector */}
+        <View style={styles.languageContainer}>
           <TouchableOpacity
-            style={styles.signOutButton}
-            onPress={handleSignOut}
+            style={[styles.languageButton, { backgroundColor: colors.cardBackground }]}
+            onPress={() => setShowLanguageModal(true)}
           >
-            <Text style={styles.signOutButtonText}>Sign Out</Text>
+            <IconSymbol name="globe" size={20} color={colors.icon} />
+            <AppText variant="body2" color="textSecondary" style={{ marginLeft: 8 }}>
+              {LANGUAGE_OPTIONS.find(lang => lang.value === currentLanguage)?.label}
+            </AppText>
           </TouchableOpacity>
         </View>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>
-          {isSignUp ? "Join Krishi Sakhi" : "Welcome Back"}
-        </Text>
-        <Text style={styles.subtitle}>
-          {isSignUp ? "Create your farmer account" : "Sign in to your account"}
-        </Text>
-
-        <View style={styles.formContainer}>
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Email</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Enter your email"
-              value={email}
-              onChangeText={setEmail}
+        
+        <Card style={styles.authCard}>
+          <AppText variant="h2" align="center" style={{ marginBottom: 8 }}>
+            {strings.welcome}
+          </AppText>
+          <AppText variant="body1" color="textSecondary" align="center" style={{ marginBottom: 32 }}>
+            {strings.login}
+          </AppText>
+          
+          {/* Login Method Selector */}
+          <View style={styles.methodSelector}>
+            {(['email', 'phone', 'aadhaar'] as const).map((method) => (
+              <TouchableOpacity
+                key={method}
+                style={[
+                  styles.methodButton,
+                  {
+                    backgroundColor: loginMethod === method ? colors.primary : colors.cardBackground,
+                    borderColor: colors.cardBorder,
+                  }
+                ]}
+                onPress={() => setLoginMethod(method)}
+              >
+                <AppText
+                  variant="body2"
+                  style={{
+                    color: loginMethod === method ? 'white' : colors.textSecondary
+                  }}
+                >
+                  {method === 'email' ? strings.email :
+                   method === 'phone' ? strings.phoneNumber :
+                   strings.aadhaarNumber}
+                </AppText>
+              </TouchableOpacity>
+            ))}
+          </View>
+          
+          {/* Login Input */}
+          {loginMethod === 'email' && (
+            <Input
+              label={strings.email}
+              value={loginData.email}
+              onChangeText={(text) => setLoginData({...loginData, email: text})}
               keyboardType="email-address"
               autoCapitalize="none"
-              autoComplete="email"
+              error={errors.email}
+              leftIcon={<IconSymbol name="envelope" size={20} color={colors.icon} />}
             />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Password</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Enter your password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
+          )}
+          
+          {loginMethod === 'phone' && (
+            <Input
+              label={strings.phoneNumber}
+              value={loginData.phone}
+              onChangeText={(text) => setLoginData({...loginData, phone: text})}
+              keyboardType="phone-pad"
+              error={errors.phone}
+              leftIcon={<IconSymbol name="phone" size={20} color={colors.icon} />}
             />
+          )}
+          
+          {loginMethod === 'aadhaar' && (
+            <Input
+              label={strings.aadhaarNumber}
+              value={loginData.aadhaarNumber}
+              onChangeText={(text) => setLoginData({...loginData, aadhaarNumber: text})}
+              keyboardType="number-pad"
+              error={errors.aadhaar}
+              leftIcon={<IconSymbol name="creditcard" size={20} color={colors.icon} />}
+            />
+          )}
+          
+          <Input
+            label={strings.password}
+            value={loginData.password}
+            onChangeText={(text) => setLoginData({...loginData, password: text})}
+            secureTextEntry
+            error={errors.password}
+            leftIcon={<IconSymbol name="lock" size={20} color={colors.icon} />}
+          />
+          
+          <AppButton
+            title={strings.signIn}
+            onPress={handleLogin}
+            loading={loading}
+            style={{ marginTop: 8 }}
+          />
+          
+          {/* Biometric Login */}
+          {Platform.OS !== 'web' && (
+            <AppButton
+              title={strings.useFingerprint}
+              variant="outline"
+              onPress={handleBiometricAuth}
+              style={{ marginTop: 16 }}
+            />
+          )}
+          
+          <TouchableOpacity
+            onPress={() => setAuthMode('register')}
+            style={{ marginTop: 24 }}
+          >
+            <AppText variant="body2" color="primary" align="center">
+              {strings.createAccount}
+            </AppText>
+          </TouchableOpacity>
+        </Card>
+        
+        {/* Language Selection Modal */}
+        <Modal
+          visible={showLanguageModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowLanguageModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Card style={styles.languageModal}>
+              <AppText variant="h3" style={{ marginBottom: 24 }}>
+                {strings.language}
+              </AppText>
+              
+              {LANGUAGE_OPTIONS.map((lang) => (
+                <TouchableOpacity
+                  key={lang.value}
+                  style={[
+                    styles.languageOption,
+                    {
+                      backgroundColor: currentLanguage === lang.value ? colors.primaryLight : 'transparent'
+                    }
+                  ]}
+                  onPress={() => {
+                    setCurrentLanguage(lang.value as 'en' | 'hi' | 'or' | 'bn');
+                    setShowLanguageModal(false);
+                  }}
+                >
+                  <AppText
+                    variant="body1"
+                    color={currentLanguage === lang.value ? 'primary' : 'text'}
+                  >
+                    {lang.label}
+                  </AppText>
+                  {currentLanguage === lang.value && (
+                    <IconSymbol name="checkmark" size={20} color={colors.primary} />
+                  )}
+                </TouchableOpacity>
+              ))}
+              
+              <AppButton
+                title="Close"
+                variant="outline"
+                onPress={() => setShowLanguageModal(false)}
+                style={{ marginTop: 16 }}
+              />
+            </Card>
           </View>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.authButton, loading && styles.authButtonDisabled]}
-          onPress={handleAuth}
-          disabled={loading}
-        >
-          <Text style={styles.authButtonText}>
-            {loading ? "Loading..." : isSignUp ? "Create Account" : "Sign In"}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.switchButton}
-          onPress={() => setIsSignUp(!isSignUp)}
-        >
-          <Text style={styles.switchButtonText}>
-            {isSignUp
-              ? "Already have an account? Sign In"
-              : "Don't have an account? Sign Up"}
-          </Text>
-        </TouchableOpacity>
-      </View>
+        </Modal>
+      </ScrollView>
     </View>
   );
 }
@@ -131,100 +325,56 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
     backgroundColor: "#f9fafb",
   },
-  card: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 32,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  welcomeTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    textAlign: "center",
-    color: "#111827",
-    marginBottom: 8,
-  },
-  welcomeEmail: {
-    fontSize: 18,
-    textAlign: "center",
-    color: "#6b7280",
-    marginBottom: 32,
-  },
-  signOutButton: {
-    backgroundColor: "#ef4444",
-    paddingVertical: 16,
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 24,
-    borderRadius: 12,
+    paddingVertical: 32,
   },
-  signOutButtonText: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    textAlign: "center",
-    color: "#111827",
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    textAlign: "center",
-    color: "#6b7280",
-    marginBottom: 32,
-  },
-  formContainer: {
+  languageContainer: {
+    alignItems: 'flex-end',
     marginBottom: 24,
   },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#374151",
-    marginBottom: 8,
-  },
-  textInput: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 8,
-    fontSize: 16,
-    backgroundColor: "#f9fafb",
-  },
-  authButton: {
-    backgroundColor: "#10b981",
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    marginBottom: 24,
-  },
-  authButtonDisabled: {
-    backgroundColor: "#d1d5db",
-  },
-  authButtonText: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  switchButton: {
+  languageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
     paddingVertical: 8,
+    borderRadius: 8,
   },
-  switchButtonText: {
-    color: "#10b981",
-    textAlign: "center",
-    fontSize: 16,
+  authCard: {
+    padding: 32,
+  },
+  methodSelector: {
+    flexDirection: 'row',
+    marginBottom: 24,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  methodButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  languageModal: {
+    maxHeight: height * 0.6,
+  },
+  languageOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    marginBottom: 8,
   },
 });
